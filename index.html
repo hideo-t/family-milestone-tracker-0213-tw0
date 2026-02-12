@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>子孫スキャン - 家族イベント管理</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container {
+            max-width: 414px;
+            margin: 0 auto;
+            background: #fff;
+            min-height: 100vh;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+        }
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+        .status-bar {
+            background: white;
+            padding: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .status-bar h3 {
+            color: #666;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+        .events-timeline {
+            display: flex;
+            gap: 5px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        .event-day {
+            min-width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .event-day.has-event {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+        }
+        .family-grid {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+        }
+        .person-card {
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+            border: 2px solid transparent;
+        }
+        .person-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        .person-card.male {
+            border-color: #4285f4;
+            background: linear-gradient(135deg, #ffffff 0%, #e3f2fd 100%);
+        }
+        .person-card.female {
+            border-color: #ea4335;
+            background: linear-gradient(135deg, #ffffff 0%, #fce4ec 100%);
+        }
+        .person-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .gender-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .gender-icon.male {
+            background: #4285f4;
+            color: white;
+        }
+        .gender-icon.female {
+            background: #ea4335;
+            color: white;
+        }
+        .person-name {
+            font-size: 1.2rem;
+            font-weight: bold;
+            flex: 1;
+        }
+        .person-age {
+            font-size: 0.9rem;
+            color: #666;
+            background: #f5f5f5;
+            padding: 4px 8px;
+            border-radius: 12px;
+        }
+        .person-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 0.8rem;
+        }
+        .info-item {
+            background: rgba(255,255,255,0.7);
+            padding: 8px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .next-event {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .next-event-title {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+        .next-event-name {
+            font-weight: bold;
+            margin: 5px 0;
+        }
+        .next-event-countdown {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        .detail-screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            z-index: 200;
+            overflow-y: auto;
+        }
+        .detail-header {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            padding: 20px;
+            position: sticky;
+            top: 0;
+        }
+        .back-button {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+        }
+        .detail-content {
+            padding: 20px;
+        }
+        .detail-section {
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .event-list {
+            display: grid;
+            gap: 10px;
+        }
+        .event-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #4ecdc4;
+        }
+        .event-date {
+            font-size: 0.8rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .event-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .event-description {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .zodiac-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .zodiac-item {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .advice-text {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #1976d2;
+        }
+        .timeline-popup {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 20px 20px 0 0;
+            padding: 20px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+            transform: translateY(100%);
+            transition: transform 0.3s;
+            z-index: 300;
+            max-height: 50vh;
+            overflow-y: auto;
+        }
+        .timeline-popup.show {
+            transform: translateY(0);
+        }
+        .popup-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .close-popup {
+            background: #ccc;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        @media (prefers-color-scheme: dark) {
+            .container {
+                background: #1a1a1a;
+                color: #fff;
+            }
+            .person-card {
+                background: #2a2a2a;
+                color: #fff;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 子孫スキャン</h1>
+            <p>家族の大切なイベントを見守ります</p>
+        </div>
+
+        <div class="status-bar">
+            <h3>📅 今後3ヶ月のイベント</h3>
+            <div class="events-timeline" id="eventsTimeline"></div>
+        </div>
+
+        <div class="family-grid" id="familyGrid"></div>
+    </div>
+
+    <div class="detail-screen" id="detailScreen">
+        <div class="detail-header">
+            <button class="back-button" onclick="closeDetail()">← 戻る</button>
+            <h2 id="detailName"></h2>
+            <p id="detailBasicInfo"></p>
+        </div>
+        <div class="detail-content" id="detailContent"></div>
+    </div>
+
+    <div class="timeline-popup" id="timelinePopup">
+        <div class="popup-header">
+            <h3 id="popupDate"></h3>
+            <button class="close-popup" onclick="closeTimelinePopup()">×</button>
+        </div>
+        <div id="popupContent"></div>
+    </div>
+
+    <script>
+        const familyData = {
+            children: [
+                {
+                    name: "有紀",
+                    gender: "female",
+                    birthDate: "1992-06-17",
+                    marriedName: "久保",
+                    relation: "長女"
+                },
+                {
+                    name: "啓太",
+                    gender: "male",
+                    birthDate: "1993-11-23",
+                    relation: "長男"
+                },
+                {
+                    name: "光里",
+                    gender: "female",
+                    birthDate: "1998-05-01",
+                    relation: "次女",
+                    status: "独身"
+                }
+            ],
+            grandchildren: [
+                {
+                    name: "穂高",
+                    reading: "ほだか",
+                    gender: "male",
+                    birthDate: "2020-08-24",
+                    parent: "有紀",
+                    family: "久保家"
+                },
+                {
+                    name: "紗楓",
+                    reading: "すずか",
+                    gender: "female",
+                    birthDate: "2022-11-26",
+                    parent: "有紀",
+                    family: "久保家"
+                },
+                {
+                    name: "瑛豊",
+                    reading: "えいと",
+                    gender: "male",
+                    birthDate: "2024-11-11",
+                    parent: "有紀",
+                    family: "久保家"
+                },
+                {
+                    name: "慶昇",
+                    reading: "けいしょう",
+                    gender: "male",
+                    birthDate: "2025-10-13",
+                    parent: "有紀",
+                    family: "久保家"
+                },
+                {
+                    name: "蒼羽",
+                    reading: "あおば",
+                    gender: "male",
+                    birthDate: "2025-01-26",
+                    parent: "啓太",
+                    family: "鷹箸家"
+                }
+            ]
+        };
+
+        const ageTemplates = {
+            0: {events: ["お七夜・命名式", "お宮参り", "お食い初め", "初節句"], advice: "睡眠と安全最優先", health: "乳幼児健診・予防接種（案内確認）"},
+            1: {events: ["初誕生日", "一升餅"], advice: "誤飲・転倒注意", health: "健診・予防接種（案内確認）"},
+            2: {events: ["誕生日"], advice: "イヤイヤ期。叱るより安全確保", health: "歯・睡眠リズム意識"},
+            3: {events: ["七五三", "誕生日"], advice: "集団トラブルは親が橋渡し", health: "感染症・歯みがき習慣"},
+            4: {events: ["誕生日"], advice: "比較しない", health: "視力・聴力の気づき"},
+            5: {events: ["七五三", "誕生日"], advice: "生活習慣の土台", health: "姿勢・運動遊び"},
+            6: {events: ["小学校入学", "誕生日"], advice: "できたことを拾う", health: "生活リズム・目の疲れ"},
+            7: {events: ["七五三（女子）", "誕生日"], advice: "宿題は伴走しすぎ注意", health: "体力づくり・睡眠"},
+            8: {events: ["誕生日"], advice: "口出しより見守り", health: "運動・ケガ注意"},
+            9: {events: ["誕生日"], advice: "否定より言語化支援", health: "メディア時間ルール"},
+            10: {events: ["二分の一成人式", "誕生日"], advice: "秘密が増える", health: "姿勢・視力（スマホ）"}
+        };
+
+        const zodiacSigns = {
+            "山羊座": "12/22-1/19", "水瓶座": "1/20-2/18", "魚座": "2/19-3/20",
+            "牡羊座": "3/21-4/19", "牡牛座": "4/20-5/20", "双子座": "5/21-6/21",
+            "蟹座": "6/22-7/22", "獅子座": "7/23-8/22", "乙女座": "8/23-9/22",
+            "天秤座": "9/23-10/23", "蠍座": "10/24-11/22", "射手座": "11/23-12/21"
+        };
+
+        function calculateAge(birthDate) {
+            const today = new Date();
+            const birth = new Date(birthDate);
+            let age = today.getFullYear() - birth.getFullYear();
+            const monthDiff = today.getMonth() - birth.getMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+                age--;
+            }
+            return age;
+        }
+
+        function getZodiacSign(birthDate) {
+            const date = new Date(birthDate);
+            const month = date.getMonth() + 1;
+            const day = date.getDate();
+            
+            if ((month == 12 && day >= 22) || (month == 1 && day <= 19)) return "山羊座";
+            if ((month == 1 && day >= 20) || (month == 2 && day <= 18)) return "水瓶座";
+            if ((month == 2 && day >= 19) || (month == 3 && day <= 20)) return "魚座";
+            if ((month == 3 && day >= 21) || (month == 4 && day <= 19)) return "牡羊座";
+            if ((month == 4 && day >= 20) || (month == 5 && day <= 20)) return "牡牛座";
+            if ((month == 5 && day >= 21) || (month == 6 && day <= 21)) return "双子座";
+            if ((month == 6 && day >= 22) || (month == 7 && day <= 22)) return "蟹座";
+            if ((month == 7 && day >= 23) || (month == 8 && day <= 22)) return "獅子座";
+            if ((month == 8 && day >= 23) || (month == 9 && day <= 22)) return "乙女座";
+            if ((month == 9 && day >= 23) || (month == 10 && day <= 23)) return "天秤座";
+            if ((month == 10 && day >= 24) || (month == 11 && day <= 22)) return "蠍座";
+            if ((month == 11 && day >= 23) || (month == 12 && day <= 21)) return "射手座";
+        }
+
+        function getNineStar(birthYear) {
+            const stars = ["九紫火星", "一白水星", "二黒土星", "三碧木星", "四緑木星", "五黄土星", "六白金星", "七赤金星", "八白土星"];
+            return stars[birthYear % 9];
+        }
+
+        function getNextEvents(birthDate, age) {
+            const events = [];
+            const birth = new Date(birthDate);
+            const today = new Date();
+            
+            // 誕生日
+            const nextBirthday = new Date(today.getFullYear(), birth.getMonth(), birth.getDate());
+            if (nextBirthday < today) {
+                nextBirthday.setFullYear(today.getFullYear() + 1);
+            }
+            events.push({
+                name: `${age + 1}歳の誕生日`,
+                date: nextBirthday,
+                daysUntil: Math.ceil((nextBirthday - today) / (1000 * 60 * 60 * 24))
+            });
+
+            // 年齢別イベント
+            if (ageTemplates[age + 1]) {
+                ageTemplates[age + 1].events.forEach(event => {
+                    if (event !== "誕生日") {
+                        events.push({
+                            name: event,
+                            date: nextBirthday,
+                            daysUntil: Math.ceil((nextBirthday - today) / (1000 * 60 * 60 * 24))
+                        });
+                    }
+                });
+            }
+
+            return events.sort((a, b) => a.daysUntil - b.daysUntil);
+        }
+
+        function renderFamilyCards() {
+            const grid = document.getElementById('familyGrid');
+            let html = '';
+
+            // 子供たち
+            familyData.children.forEach(person => {
+                const age = calculateAge(person.birthDate);
+                const zodiac = getZodiacSign(person.birthDate);
+                const nineStar = getNineStar(new Date(person.birthDate).getFullYear());
+                const nextEvents = getNextEvents(person.birthDate, age);
+                const nextEvent = nextEvents[0];
+
+                html += `
+                    <div class="person-card ${person.gender}" onclick="showDetail('${person.name}')">
+                        <div class="person-header">
+                            <div class="gender-icon ${person.gender}">${person.gender === 'male' ? '♂' : '♀'}</div>
+                            <div class="person-name">${person.name}${person.marriedName ? ` (${person.marriedName})` : ''}</div>
+                            <div class="person-age">${age}歳</div>
+                        </div>
+                        <div class="person-info">
+                            <div class="info-item">🏠 ${person.relation}</div>
+                            <div class="info-item">⭐ ${zodiac}</div>
+                            <div class="info-item">🌟 ${nineStar}</div>
+                            <div class="info-item">🎂 ${new Date(person.birthDate).toLocaleDateString()}</div>
+                        </div>
+                        ${nextEvent ? `
+                            <div class="next-event">
+                                <div class="next-event-title">次のイベント</div>
+                                <div class="next-event-name">${nextEvent.name}</div>
+                                <div class="next-event-countdown">あと${nextEvent.daysUntil}日</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            // 孫たち
+            familyData.grandchildren.forEach(person => {
+                const age = calculateAge(person.birthDate);
+                const zodiac = getZodiacSign(person.birthDate);
+                const nineStar = getNineStar(new Date(person.birthDate).getFullYear());
+                const nextEvents = getNextEvents(person.birthDate, age);
+                const nextEvent = nextEvents[0];
+
+                html += `
+                    <div class="person-card ${person.gender}" onclick="showDetail('${person.name}')">
+                        <div class="person-header">
+                            <div class="gender-icon ${person.gender}">${person.gender === 'male' ? '♂' : '♀'}</div>
+                            <div class="person-name">${person.name} (${person.reading})</div>
+                            <div class="person-age">${age}歳</div>
+                        </div>
+                        <div class="person-info">
+                            <div class="info-item">👶 ${person.family}</div>
+                            <div class="info-item">⭐ ${zodiac}</div>
+                            <div class="info-item">🌟 ${nineStar}</div>
+                            <div class="info-item">🎂 ${new Date(person.birthDate).toLocaleDateString()}</div>
+                        </div>
+                        ${nextEvent ? `
+                            <div class="next-event">
+                                <div class="next-event-title">次のイベント</div>
+                                <div class="next-event-name">${nextEvent.name}</div>
+                                <div class="next-event-countdown">あと${nextEvent.daysUntil}日</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            grid.innerHTML = html;
+        }
+
+        function renderTimeline() {
+            const timeline = document.getElementById('eventsTimeline');
+            const today = new Date();
+            const endDate = new Date();
+            endDate.setDate(today.getDate() + 90);
+
+            let html = '';
+            const allEvents = [];
+
+            // 全家族のイベントを収集
+            [...familyData.children, ...familyData.grandchildren].forEach(person => {
+                const age = calculateAge(person.birthDate);
+                const nextEvents = getNextEvents(person.birthDate, age);
+                nextEvents.forEach(event => {
+                    if (event.date <= endDate) {
+                        allEvents.push({ ...event, person: person.name });
+                    }
+                });
+            });
+
+            // 日付ごとにグループ化
+            const eventsByDate = {};
+            allEvents.forEach(event => {
+                const dateKey = event.date.toDateString();
+                if (!eventsByDate[dateKey]) {
+                    eventsByDate[dateKey] = [];
+                }
+                eventsByDate[dateKey].push(event);
+            });
+
+            // 90日分のタイムラインを生成
+            for (let i = 0; i < 90; i++) {
+                const date = new Date();
+                date.setDate(today.getDate() + i);
+                const dateKey = date.toDateString();
+                const hasEvent = eventsByDate[dateKey];
+                
+                html += `
+                    <div class="event-day ${hasEvent ? 'has-event' : ''}" 
+                         onclick="${hasEvent ? `showTimelinePopup('${dateKey}')` : ''}">
+                        ${date.getDate()}
+                    </div>
+                `;
+            }
+
+            timeline.innerHTML = html;
+        }
+
+        function showDetail(personName) {
+            const person = [...familyData.children, ...familyData.grandchildren].find(p => p.name === personName);
+            if (!person) return;
+
+            const age = calculateAge(person.birthDate);
+            const zodiac = getZodiacSign(person.birthDate);
+            const nineStar = getNineStar(new Date(person.birthDate).getFullYear());
+            const nextEvents = getNextEvents(person.birthDate, age);
+            const template = ageTemplates[age] || {events: [], advice: "成長を見守りましょう", health: "定期健診を受けましょう"};
+
+            document.getElementById('detailName').textContent = person.name + (person.reading ? ` (${person.reading})` : '');
+            document.getElementById('detailBasicInfo').textContent = `${age}歳 • ${person.family || person.relation}`;
+
+            const content = `
+                <div class="detail-section">
+                    <div class="section-title">🎯 次のイベント</div>
+                    <div class="event-list">
+                        ${nextEvents.slice(0, 3).map(event => `
+                            <div class="event-item">
+                                <div class="event-date">${event.date.toLocaleDateString()}</div>
+                                <div class="event-title">${event.name}</div>
+                                <div class="event-description">あと${event.daysUntil}日</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                
+                <div class="detail-section">
+                    <div class="section-title">⭐ 占いと性格</div>
+                    <div class="zodiac-info">
+                        <div class="zodiac-item">
+                            <strong>${zodiac}</strong>
+                            <div>${zodiacSigns[zodiac]}</div>
+                        </div>
+                        <div class="zodiac-item">
+                            <strong>${nineStar}</strong>
+                            <div>九星気学</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="detail-section">
+                    <div class="section-title">💡 この年齢のアドバイス</div>
+                    <div class="advice-text">${template.advice}</div>
+                </div>
+                
+                <div class="detail-section">
+                    <div class="section-title">🏥 健康管理のポイント</div>
+                    <div class="advice-text">${template.health}<br><small>※自治体・医師の案内に従ってください</small></div>
+                </div>
+            `;
+
+            document.getElementById('detailContent').innerHTML = content;
+            document.getElementById('detailScreen').style.display = 'block';
+        }
+
+        function closeDetail() {
+            document.getElementById('detailScreen').style.display = 'none';
+        }
+
+        function showTimelinePopup(dateKey) {
+            const date = new Date(dateKey);
+            const allEvents = [];
+
+            [...familyData.children, ...familyData.grandchildren].forEach(person => {
+                const age = calculateAge(person.birthDate);
+                const nextEvents = getNextEvents(person.birthDate, age);
+                nextEvents.forEach(event => {
+                    if (event.date.toDateString() === dateKey) {
+                        allEvents.push({ ...event, person: person.name });
+                    }
+                });
+            });
+
+            document.getElementById('popupDate').textContent = date.toLocaleDateString();
+            const content = allEvents.map(event => `
+                <div class="event-item">
+                    <div class="event-title">${event.person}: ${event.name}</div>
+                    <div class="event-description">あと${event.daysUntil}日</div>
+                </div>
+            `).join('');
+            
+            document.getElementById('popupContent').innerHTML = content;
+            document.getElementById('timelinePopup').classList.add('show');
+        }
+
+        function closeTimelinePopup() {
+            document.getElementById('timelinePopup').classList.remove('show');
+        }
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            renderFamilyCards();
+            renderTimeline();
+        });
+    </script>
+<script>
+// v1.7 mobile compatibility
+document.addEventListener('DOMContentLoaded', function() {
+    // Find all chapter elements
+    var chapters = document.querySelectorAll('.chapter');
+    if (!chapters.length) return;
+
+    // Ensure first chapter is visible (fix for hidden-by-default issues)
+    var first = chapters[0];
+    if (first && getComputedStyle(first).display === 'none') {
+        first.classList.remove('hidden');
+        first.style.display = '';
+    }
+
+    // Ensure all child elements inside visible chapters are visible
+    // (fixes damage from older pipeline versions)
+    function unhideChildren(el) {
+        var kids = el.querySelectorAll('[style*="display:none"], [style*="display: none"]');
+        for (var i = 0; i < kids.length; i++) {
+            // Don't unhide elements that are legitimately hidden (other chapters, etc.)
+            if (!kids[i].classList.contains('chapter') && !kids[i].classList.contains('hidden')) {
+                kids[i].style.display = '';
+            }
+        }
+    }
+
+    // Fix visible chapters
+    for (var i = 0; i < chapters.length; i++) {
+        if (getComputedStyle(chapters[i]).display !== 'none') {
+            unhideChildren(chapters[i]);
+        }
+    }
+
+    // Patch nextChapter to also unhide children
+    var origNext = window.nextChapter;
+    if (typeof origNext === 'function') {
+        window.nextChapter = function() {
+            origNext.apply(this, arguments);
+            // After transition, unhide children of the new visible chapter
+            setTimeout(function() {
+                for (var i = 0; i < chapters.length; i++) {
+                    if (getComputedStyle(chapters[i]).display !== 'none') {
+                        unhideChildren(chapters[i]);
+                    }
+                }
+            }, 100);
+        };
+    }
+
+    // Viewport height fix for iOS Safari
+    function fixVh() {
+        document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+    }
+    fixVh();
+    window.addEventListener('resize', fixVh);
+});
+</script>
+</body>
+</html>
